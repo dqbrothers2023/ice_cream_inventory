@@ -395,7 +395,7 @@ class _SummaryCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text(
+            git push -u origin main      Text(
               value,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
