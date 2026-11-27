@@ -155,107 +155,34 @@ class _InventoryHomePageState extends State<InventoryHomePage> {
     _saveInventory();
   }
 
-  void _showAddFlavorDialog() {
-    final flavorController = TextEditingController();
-    final qtyController = TextEditingController();
-    final priceController = TextEditingController();
-    String selectedCategory = 'Tub (5L)';
-
-    showDialog(
+  void _showFlavorDialog({IceCreamItem? item}) {
+    showDialog<void>(
       context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Add Ice Cream Flavor'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: flavorController,
-                      decoration: const InputDecoration(
-                        labelText: 'Flavor Name (e.g., Mango Sorbet)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedCategory,
-                      decoration: const InputDecoration(
-                        labelText: 'Package Type',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: ['Tub (5L)', 'Cup (120ml)', 'Cone', 'Stick / Bar']
-                          .map(
-                            (cat) =>
-                                DropdownMenuItem(value: cat, child: Text(cat)),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setDialogState(() => selectedCategory = val);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: qtyController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Initial Stock Quantity',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: priceController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Unit Price (\$)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
+      builder: (_) => _FlavorDialog(
+        item: item,
+        onSave: (flavor, category, quantity, price) {
+          setState(() {
+            if (item == null) {
+              _inventory.add(
+                IceCreamItem(
+                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                  flavor: flavor,
+                  category: category,
+                  quantity: quantity,
+                  price: price,
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final flavor = flavorController.text.trim();
-                    final qty = int.tryParse(qtyController.text) ?? 0;
-                    final price = double.tryParse(priceController.text) ?? 0.0;
-
-                    if (flavor.isNotEmpty) {
-                      setState(() {
-                        _inventory.add(
-                          IceCreamItem(
-                            id: DateTime.now().millisecondsSinceEpoch
-                                .toString(),
-                            flavor: flavor,
-                            category: selectedCategory,
-                            quantity: qty,
-                            price: price,
-                          ),
-                        );
-                      });
-                      _saveInventory();
-                      Navigator.pop(context);
-                    }
-                  },
-                  child: const Text('Add Stock'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+              );
+            } else {
+              item
+                ..flavor = flavor
+                ..category = category
+                ..quantity = quantity
+                ..price = price;
+            }
+          });
+          _saveInventory();
+        },
+      ),
     );
   }
 
@@ -455,6 +382,7 @@ class _InventoryHomePageState extends State<InventoryHomePage> {
                                   item: item,
                                   onDecrease: () => _updateQuantity(item, -1),
                                   onIncrease: () => _updateQuantity(item, 1),
+                                  onEdit: () => _showFlavorDialog(item: item),
                                   onDelete: () => _deleteItem(item.id),
                                 ),
                               );
@@ -467,13 +395,164 @@ class _InventoryHomePageState extends State<InventoryHomePage> {
               ],
             ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddFlavorDialog,
+        onPressed: _showFlavorDialog,
         icon: const Icon(Icons.add),
         label: const Text('Add Flavor'),
         backgroundColor: _berry,
         foregroundColor: Colors.white,
         elevation: 5,
       ),
+    );
+  }
+}
+
+class _FlavorDialog extends StatefulWidget {
+  final IceCreamItem? item;
+  final void Function(
+    String flavor,
+    String category,
+    int quantity,
+    double price,
+  )
+  onSave;
+
+  const _FlavorDialog({required this.item, required this.onSave});
+
+  @override
+  State<_FlavorDialog> createState() => _FlavorDialogState();
+}
+
+class _FlavorDialogState extends State<_FlavorDialog> {
+  late final TextEditingController _flavorController;
+  late final TextEditingController _quantityController;
+  late final TextEditingController _priceController;
+  final _formKey = GlobalKey<FormState>();
+  late String _selectedCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.item;
+    _flavorController = TextEditingController(text: item?.flavor ?? '');
+    _quantityController = TextEditingController(
+      text: item?.quantity.toString() ?? '',
+    );
+    _priceController = TextEditingController(
+      text: item?.price.toStringAsFixed(2) ?? '',
+    );
+    _selectedCategory = item?.category ?? 'Tub (5L)';
+  }
+
+  @override
+  void dispose() {
+    _flavorController.dispose();
+    _quantityController.dispose();
+    _priceController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+
+    widget.onSave(
+      _flavorController.text.trim(),
+      _selectedCategory,
+      int.parse(_quantityController.text),
+      double.parse(_priceController.text),
+    );
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEditing = widget.item != null;
+
+    return AlertDialog(
+      title: Text(isEditing ? 'Edit Flavor' : 'Add Ice Cream Flavor'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _flavorController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Flavor Name',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter a flavor name'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _selectedCategory,
+                decoration: const InputDecoration(
+                  labelText: 'Package Type',
+                  border: OutlineInputBorder(),
+                ),
+                items: ['Tub (5L)', 'Cup (120ml)', 'Cone', 'Stick / Bar']
+                    .map(
+                      (category) => DropdownMenuItem(
+                        value: category,
+                        child: Text(category),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _selectedCategory = value);
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _quantityController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Stock Quantity',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  final quantity = int.tryParse(value ?? '');
+                  return quantity == null || quantity < 0
+                      ? 'Enter a valid quantity'
+                      : null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _priceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Unit Price (\$)',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  final price = double.tryParse(value ?? '');
+                  return price == null || price < 0
+                      ? 'Enter a valid price'
+                      : null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: Text(isEditing ? 'Save Changes' : 'Add Stock'),
+        ),
+      ],
     );
   }
 }
@@ -671,12 +750,14 @@ class _InventoryCard extends StatelessWidget {
   final IceCreamItem item;
   final VoidCallback onDecrease;
   final VoidCallback onIncrease;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _InventoryCard({
     required this.item,
     required this.onDecrease,
     required this.onIncrease,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -729,6 +810,12 @@ class _InventoryCard extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Edit ${item.flavor}',
+                onPressed: onEdit,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.edit_outlined, color: _berry, size: 20),
               ),
               IconButton(
                 tooltip: 'Delete ${item.flavor}',

@@ -22,6 +22,22 @@ void main() {
 
     expect(find.text('Belgian Chocolate'), findsOneWidget);
     expect(find.text('Madagascar Vanilla'), findsNothing);
+
+    await tester.tap(find.byTooltip('Edit Belgian Chocolate'));
+    await tester.pumpAndSettle();
+
+    final editFields = find.byType(TextFormField);
+    expect(
+      tester.widget<TextFormField>(editFields.at(0)).controller!.text,
+      'Belgian Chocolate',
+    );
+    await tester.enterText(editFields.at(0), 'Belgian Dark Chocolate');
+    await tester.enterText(editFields.at(2), '22.50');
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Belgian Dark Chocolate'), findsOneWidget);
+    expect(find.textContaining('\$22.50'), findsOneWidget);
   });
 }
 
